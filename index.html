@@ -671,5 +671,210 @@ function finishScreen(body){
   body.append(f);
 }
 </script>
+<!-- Notifications, sounds and sharing -->
+<style>
+select{width:100%;min-height:48px;background:#fff;color:#000;border:1px solid #111;border-radius:16px;padding:8px 12px;font:16px/1.5 Jost,sans-serif}
+main input[type=range]{border:0;padding:0;accent-color:#BA7517}
+summary{font:700 25px/1.25 Philosopher,Jost,sans-serif;min-height:44px;cursor:pointer}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
+.part{border-top:1px solid #111;margin-top:16px;padding-top:12px}
+.sw[aria-checked=true]{background:#BFE6D7}
+</style>
+<script>
+(()=>{
+const DEF={store:true,p1:80,p2:95,task:true,d1:30,d2:30,mem:true,months:12,alert:'sv',sound:'Victory fanfare',vol:70,q1:'21:00',q2:'09:00',own:null};
+const conf=()=>({...DEF,...(doc.settings||{})});
+const saveConf=patch=>change(d=>{d.settings={...DEF,...(d.settings||{}),...patch};});
+
+/* Sounds */
+let ac,bus,noise,t0;
+function env(p,t,a,l,v){p.setValueAtTime(.0001,t);p.exponentialRampToValueAtTime(v,t+a);p.exponentialRampToValueAtTime(.0001,t+l);}
+function osc(w,f,t,l,v,o={}){
+  const s=t0+t,x=ac.createOscillator(),a=ac.createGain();x.type=w;x.frequency.setValueAtTime(f,s);x.detune.value=o.det||0;
+  if(o.to)x.frequency.exponentialRampToValueAtTime(o.to,s+(o.glide||l));
+  if(o.vib){const q=ac.createOscillator(),d=ac.createGain();q.frequency.value=6;d.gain.value=o.vib;q.connect(d);d.connect(x.frequency);q.start(s);q.stop(s+l);}
+  let n=x;if(o.lp){const b=ac.createBiquadFilter();b.type='lowpass';b.Q.value=o.q||1;b.frequency.setValueAtTime(o.lp,s);b.frequency.exponentialRampToValueAtTime(o.lp2||o.lp,s+l*.7);n.connect(b);n=b;}
+  n.connect(a);a.connect(bus);env(a.gain,s,o.a||.008,l,v);x.start(s);x.stop(s+l+.05);
+}
+function hiss(t,l,v,type,f){const s=t0+t,b=ac.createBufferSource(),q=ac.createBiquadFilter(),a=ac.createGain();b.buffer=noise;q.type=type;q.frequency.value=f;b.connect(q);q.connect(a);a.connect(bus);env(a.gain,s,.003,l,v);b.start(s);b.stop(s+l+.02);}
+const kick=t=>osc('sine',170,t,.28,.9,{to:45,glide:.12});
+const clap=t=>{hiss(t,.05,.5,'bandpass',1500);hiss(t+.025,.16,.6,'bandpass',1500);};
+const hat=t=>hiss(t,.05,.25,'highpass',7000);
+const brass=(f,t,l)=>[-8,8].forEach(d=>osc('sawtooth',f,t,l,.2,{det:d,lp:900,lp2:2800,a:.03}));
+const mallet=(f,t)=>{osc('sine',f,t,.45,.5);osc('sine',f*4,t,.12,.2);};
+const string=(f,t,l,v)=>{osc('sawtooth',f,t,l,v,{lp:4500,lp2:500});osc('triangle',f,t,l,v);};
+const steel=(f,t)=>{osc('sine',f,t,.6,.4);osc('sine',f*2,t,.45,.22);osc('sine',f*3.01,t,.25,.12);};
+const S={
+'Victory fanfare':()=>[[523,0,.14],[523,.16,.14],[523,.32,.14],[659,.48,.3],[523,.8,.14],[659,.96,.14],[784,1.12,.7],[1047,1.12,.7,'square']].forEach(n=>osc(n[3]||'sawtooth',n[0],n[1],n[2],.3)),
+'Marimba dance':()=>[[392,0],[523,.13],[659,.26],[523,.39],[784,.52],[659,.65],[880,.78],[1047,1.04],[523,1.04]].forEach(n=>mallet(...n)),
+'Dhol party':()=>{[0,.36,.72,1.08].forEach(t=>osc('sine',120,t,.3,.9,{to:62,glide:.1}));[.18,.27,.54,.63,.9,.99].forEach(t=>{osc('triangle',430,t,.09,.45,{to:300});hiss(t,.04,.25,'bandpass',2600);});clap(1.08);},
+'Sitar twang':()=>[[294,0,.4],[370,.2,.4],[440,.4,.4],[554,.6,.35],[587,.8,1]].forEach(([f,t,l])=>{osc('sawtooth',f*.94,t,l,.28,{to:f,glide:.07,lp:5000,lp2:900,q:5});osc('sawtooth',f*2,t,l*.7,.08,{lp:6000,q:8});osc('triangle',147,t,l,.12);}),
+'Club drop':()=>{osc('sawtooth',200,0,.5,.16,{to:1600,lp:3500});hiss(0,.5,.12,'highpass',3000);[.55,.85,1.15].forEach(t=>{kick(t);hat(t+.15);[220,277,330,440].forEach(f=>osc('sawtooth',f,t+.02,.24,.11,{lp:3800,lp2:900}));});clap(1.15);},
+'Crystal sparkle':()=>[1047,1319,1568,2093,1760,2637].forEach((f,i)=>{osc('sine',f,i*.09,.9,.28);osc('sine',f*2.76,i*.09,.3,.07);}),
+'Stadium brass':()=>{[[0,.16],[.22,.16],[.44,.2],[.76,.9]].forEach(([t,l],i)=>{(i<3?[233,294,349]:[262,330,392,523]).forEach(f=>brass(f,t,l));kick(t);});clap(.76);},
+'Guitar strum':()=>[[0,[196,247,294,392,494]],[.45,[220,277,330,440,554]],[.8,[294,370,440,587,740]]].forEach(([t,c])=>c.forEach((f,i)=>string(f,t+i*.022,.85,.15))),
+'Island steel drum':()=>{[[523,0],[659,.16],[784,.32],[659,.56],[880,.72],[1047,.96],[784,.96]].forEach(n=>steel(...n));[0,.48,.96].forEach(kick);[.24,.72].forEach(hat);},
+'Happy whistle':()=>[[1175,0,.16],[1480,.18,.16],[1760,.36,.3],[1480,.7,.14],[1976,.86,.6]].forEach(([f,t,l])=>{osc('sine',f*.93,t,l,.45,{to:f,glide:.05,vib:14,a:.02});hiss(t,l,.03,'bandpass',f);}),
+'Funky bass':()=>{[[98,0],[98,.18],[147,.36],[175,.54],[196,.72],[98,.99]].forEach(([f,t])=>{osc('sawtooth',f*2,t,.2,.4,{lp:3200,lp2:350,q:9});osc('triangle',f,t,.2,.4);});[0,.54,.99].forEach(kick);[.36,.9].forEach(clap);[.18,.45,.72].forEach(hat);}
+};
+function audio(){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;sound=sound||new C();return sound;}
+async function play(c){
+  try{
+    ac=audio();if(!ac)return;
+    await Promise.race([ac.resume(),new Promise(r=>setTimeout(r,300))]);if(ac.state!=='running')return;
+    if(!noise){noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;}
+    let clip=null;
+    if(c.sound==='own'&&c.own){const u=await load(c.own.id);clip=await ac.decodeAudioData(await u.blob.arrayBuffer());}
+    const out=ac.createGain();out.gain.value=c.vol/100;bus=ac.createDynamicsCompressor();bus.connect(out);out.connect(ac.destination);t0=ac.currentTime+.05;
+    if(clip){const s=ac.createBufferSource();s.buffer=clip;s.connect(bus);s.start(t0);}
+    else(S[c.sound]||S['Victory fanfare'])();
+  }catch(e){}
+}
+function quiet(c){
+  const d=new Date(),n=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+  return c.q1<c.q2?n>=c.q1&&n<c.q2:c.q1>c.q2&&(n>=c.q1||n<c.q2);
+}
+function ring(c,force){
+  if(!force&&quiet(c))return;
+  if(c.alert.includes('s'))play(c);
+  if(c.alert.includes('v')&&navigator.vibrate)navigator.vibrate([120,60,120]);
+}
+const confetti=party;
+party=function(){const s=sound,c=conf();sound=null;confetti();sound=s;if(c.alert.includes('s'))play(c);};
+
+/* Reminders on Home */
+let rang=null;
+const key=()=>'mbl-seen-'+me.permissionId;
+function seenMap(){try{return JSON.parse(localStorage.getItem(key()))||{};}catch(e){return{};}}
+function mark(o){try{localStorage.setItem(key(),JSON.stringify({...seenMap(),...o}));}catch(e){}}
+function reminder(title,text,color,action,go,later){
+  const c=el('div','card box');c.style.background=color;c.append(el('div','name',title),el('div','sub',text));
+  const k=el('div','line');k.style.marginTop='12px';
+  k.append(btn(action,'arrow-right',()=>{later();go();},'go'),btn('Later','clock',()=>{later();c.remove();}));c.append(k);return c;
+}
+function reminders(){
+  const c=conf(),seen=seenMap(),now=Date.now(),list=[];
+  if(c.store&&quota.limit){
+    const p=quota.usage/quota.limit*100,n=p>=100?3:p>=c.p2?2:p>=c.p1?1:0,s=seen.store;
+    if(n&&(n===3||!s||n>s.n||now>s.until)){
+      const x=storage();if(n<3)x.append(btn('Remind me later','clock',()=>{mark({store:{n,until:now+7*864e5}});x.remove();},'wide'));list.push(x);
+    }
+  }
+  if(c.task&&now>(seen.week||0)){
+    const due=doc.tasks.filter(t=>!t.end).map(t=>({t,age:gap(t.created,today())})).filter(x=>x.age>=c.d1)
+      .map(x=>({...x,n:Math.floor((x.age-c.d1)/c.d2)})).filter(x=>!(seen['t'+x.t.id]>=x.n)).sort((a,b)=>b.age-a.age)[0];
+    if(due)list.push(reminder('Your dream is waiting','"'+due.t.name+'" has been pending for '+days(due.age)+'.','#FCF1F5','Open Pending',()=>show({s:'pending'}),()=>mark({['t'+due.t.id]:due.n,week:now+7*864e5})));
+  }
+  if(c.mem){
+    const m=doc.tasks.find(t=>{
+      if(!t.end||seen['m'+t.id]===c.months)return false;
+      const d=new Date(t.end+'T00:00');d.setMonth(d.getMonth()+c.months);return now>=d&&now<+d+30*864e5;
+    });
+    if(m)list.push(reminder('Remember this?','You completed "'+m.name+'" '+(c.months===12?'1 year':c.months===1?'1 month':c.months+' months')+' ago.','#EDF7F3','See memory',()=>show({s:'done'}),()=>mark({['m'+m.id]:c.months})));
+  }
+  return list;
+}
+const plainStorage=storage;
+storage=function(){const c=plainStorage();c.dataset.storage='1';return c;};
+const plainRender=render;
+render=function(note){
+  plainRender(note);
+  if(state.s!=='menu'||!me)return;
+  $('body').querySelectorAll('[data-storage]').forEach(x=>x.remove());
+  const list=reminders();$('body').firstChild.after(...list);
+  if(list.length&&rang!==me.permissionId){rang=me.permissionId;ring(conf());}
+};
+
+/* Settings */
+function choice(box,id,text,options,value){
+  const l=el('label','',text),s=el('select');l.htmlFor=id;s.id=id;
+  options.forEach(([v,n])=>{const o=el('option','',n);o.value=v;s.append(o);});s.value=value;box.append(l,s);return s;
+}
+function slider(box,id,text,min,max,value,unit,stepBy){
+  const l=el('label'),i=el('input');l.htmlFor=id;i.id=id;i.type='range';i.min=min;i.max=max;i.step=stepBy||1;i.value=value;
+  const draw=()=>{l.textContent=text+': '+unit(+i.value);};i.oninput=draw;draw();box.append(l,i);i.draw=draw;return i;
+}
+function toggle(box,text,on){
+  const r=el('div','line'),n=el('div','name',text);n.style.cssText='flex:1;font-size:21px';
+  const b=btn('','',()=>set(b.getAttribute('aria-checked')!=='true'),'sw');b.setAttribute('role','switch');b.setAttribute('aria-label',text);
+  const inner=el('div');function set(v){b.setAttribute('aria-checked',String(v));b.textContent=v?'On':'Off';inner.hidden=!v;}
+  set(on);r.append(n,b);box.append(r,inner);return{inner,get:()=>b.getAttribute('aria-checked')==='true'};
+}
+const pct=v=>v+'%';
+function settings(){
+  const c=conf(),box=el('details','card box');box.style.background='#F3F1FA';box.append(el('summary','','Notifications and sounds'));
+  const part=()=>{const p=el('div','part');box.append(p);return p;};
+  const st=toggle(part(),'Storage',c.store),p1=slider(st.inner,'n1','First alert',50,98,c.p1,pct),p2=slider(st.inner,'n2','Second alert',51,99,c.p2,pct);
+  p1.addEventListener('input',()=>{if(+p1.value>=+p2.value){p2.value=+p1.value+1;p2.draw();}});
+  p2.addEventListener('input',()=>{if(+p2.value<=+p1.value){p1.value=+p2.value-1;p1.draw();}});
+  const ta=toggle(part(),'Pending tasks',c.task),d1=field(ta.inner,'n3','First reminder after (days)','number',c.d1),d2=field(ta.inner,'n4','Then every (days)','number',c.d2);
+  const me2=toggle(part(),'Memories',c.mem),mo=choice(me2.inner,'n5','Remind me after',[['1','1 month'],['6','6 months'],['12','1 year']],String(c.months));
+  const a=part(),al=choice(a,'n6','Alert style',[['sv','Sound and vibration'],['s','Sound only'],['v','Vibration only'],['n','Silent']],c.alert);
+  let own=c.own;const names=Object.keys(S).map(n=>[n,n]);if(own)names.push(['own','My own: '+own.name]);
+  const so=choice(a,'n7','Sound',names,c.sound),vo=slider(a,'n8','Volume',10,100,c.vol,pct,5);
+  const now=()=>({store:st.get(),p1:+p1.value,p2:+p2.value,task:ta.get(),d1:+d1.value,d2:+d2.value,mem:me2.get(),months:+mo.value,alert:al.value,sound:so.value,vol:+vo.value,q1:q1.value||DEF.q1,q2:q2.value||DEF.q2,own});
+  so.onchange=()=>play(now());a.append(btn('Play sound','player-play',()=>play(now()),'sky wide'));
+  const two=el('div','two'),x1=el('div'),x2=el('div');two.append(x1,x2);a.append(two);
+  const q1=field(x1,'n9','Quiet from','time',c.q1),q2=field(x2,'n10','Quiet until','time',c.q2);
+  const info=el('div','sub');info.setAttribute('aria-live','polite');info.style.marginTop='12px';
+  const ok=()=>{for(const i of[d1,d2])if(!Number.isInteger(+i.value)||+i.value<1||+i.value>365){fail(i.id,'Enter whole days from 1 to 365');return false;}return true;};
+
+  /* My own sound */
+  const o=part();o.append(el('div','name','My own sound'),el('div','sub','Choose a song, dialogue or recording. Up to 2 seconds is saved.'));
+  const file=el('input'),ed=el('div');file.type='file';file.accept='audio/*,.mp3,.m4a,.wav,.aac';file.hidden=true;let raw=null,src=null;
+  o.append(btn('Choose audio file','music',()=>file.click(),'sky wide'),file,ed);
+  file.onchange=async()=>{
+    const f=file.files[0];file.value='';ed.textContent='';if(!f)return;
+    if(f.size>25*1048576){ed.append(el('p','err','Choose a file under 25 MB.'));return;}
+    try{const x=audio();x.resume();raw=await x.decodeAudioData(await f.arrayBuffer());}catch(e){ed.append(el('p','err','This file could not be opened. Try an MP3, M4A or WAV file.'));return;}
+    if(raw.duration<.5){ed.append(el('p','err','Choose audio of at least half a second.'));return;}
+    const from=slider(ed,'n11','Start at',0,Math.max(0,raw.duration-.5).toFixed(2),0,v=>Math.floor(v/60)+':'+(v%60).toFixed(1).padStart(4,'0'),.05);
+    const len=slider(ed,'n12','Length',.5,2,Math.min(2,raw.duration),v=>v.toFixed(1)+' seconds',.1);
+    const size=()=>Math.min(+len.value,raw.duration-+from.value);
+    const hear=()=>{try{if(src)src.stop();}catch(e){}const x=audio(),g=x.createGain();x.resume();src=x.createBufferSource();src.buffer=raw;g.gain.value=vo.value/100;src.connect(g);g.connect(x.destination);src.start(0,+from.value,size());};
+    from.onchange=len.onchange=hear;ed.append(btn('Play my clip','player-play',hear,'wide'));
+    const nm=field(ed,'n13','Sound name','text',f.name.replace(/\.[^.]+$/,'').slice(0,30));nm.maxLength=30;
+    ed.append(btn('Save my sound','check',()=>{
+      if(!nm.value.trim())return fail('n13','Enter a name first');if(!ok())return;
+      run('Saving your sound...',async()=>{
+        await auth();const old=own,id=await upload(wav(raw,+from.value,size()),'my-sound.wav');
+        own={id,name:nm.value.trim()};let op=[...so.options].find(z=>z.value==='own');if(!op){op=el('option');op.value='own';so.append(op);}
+        op.textContent='My own: '+own.name;so.value='own';await saveConf(now());if(old)bin([old]);
+        ed.textContent='';ed.append(el('p','','Your sound is saved and selected.'));
+      });
+    },'mint wide'));
+  };
+  const e=part();
+  e.append(btn('Save settings','check',async()=>{
+      if(!ok())return;try{await auth();info.textContent='Saving...';await saveConf(now());info.textContent='Your settings are saved.';}catch(x){info.textContent=x.message;}
+    },'go wide'),
+    btn('Test my alert','bell',()=>{const n=now();ring(n,true);info.textContent=n.alert==='n'?'Your alert is silent.':'This is how your alert will feel.';},'wide'),
+    btn('Reset to defaults','refresh',async()=>{try{await auth();await saveConf({...DEF,own});render('Notification settings are back to defaults.');}catch(x){info.textContent=x.message;}},'wide'),info);
+  return box;
+}
+function wav(b,start,len){
+  const r=b.sampleRate,a=Math.floor(start*r),n=Math.min(Math.floor(len*r),b.length-a),v=new DataView(new ArrayBuffer(44+n*2)),fade=Math.floor(r*.03);
+  const w=(p,s)=>[...s].forEach((x,i)=>v.setUint8(p+i,x.charCodeAt(0)));
+  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,r,true);v.setUint32(28,r*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+  const ch=[];for(let i=0;i<b.numberOfChannels;i++)ch.push(b.getChannelData(i));
+  for(let i=0;i<n;i++){let s=0;ch.forEach(c=>{s+=c[a+i];});s=s/ch.length*Math.min(1,i/fade,(n-i)/fade);v.setInt16(44+i*2,Math.max(-1,Math.min(1,s))*32767,true);}
+  return new Blob([v],{type:'audio/wav'});
+}
+
+/* Profile with a visible share link */
+profileScreen=function(body){
+  const m=el('div','card box');m.append(el('div','name',me.displayName||'You'),el('div','sub',me.emailAddress));
+  const url=location.origin+location.pathname,s=el('div','card box'),info=el('div','sub');s.style.background='#EFF5FC';info.setAttribute('aria-live','polite');
+  s.append(el('div','name','Share the app'),el('div','sub',url),el('div','sub','Your own list is never shared.'));
+  if(navigator.share)s.append(btn('Share link','share',()=>navigator.share({title:'My Bucket List',url}).catch(()=>{}),'mint wide'));
+  s.append(btn('Copy link','copy',async()=>{try{await navigator.clipboard.writeText(url);info.textContent='Link copied.';}catch(e){info.textContent='Press and hold the link above to copy it.';}},'sky wide'),info);
+  const v=el('div','card box');v.style.background='#EDF7F3';v.append(el('div','name','Private to you'),el('div','sub','Everything is in the "My Bucket List" folder in your own Google Drive. Please do not delete or edit that folder.'));
+  body.append(m,s,settings(),storage(),v,
+    btn('Reconnect and refresh','refresh',()=>run('Refreshing...',async()=>{await auth();quota=(await about(token)).storageQuota||{};doc=await read();render('Everything is up to date.');}),'sky wide'),
+    btn('Log out','logout',()=>{forget();show({s:'login'},true,'You are logged out.');},'rose wide'));
+};
+if(me)render();
+})();
+</script>
 </body>
 </html>
