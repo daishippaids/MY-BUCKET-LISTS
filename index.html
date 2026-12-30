@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-title" content="My Bucket List">
+<title>My Bucket List</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500&family=Philosopher:wght@700&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#fff;color:#000;font:16px/1.5 Jost,sans-serif;color-scheme:light}
+main{max-width:480px;margin:auto;padding:20px 16px 130px;overflow-wrap:anywhere}
+button,.btn{font:700 18px Philosopher,Jost,sans-serif;min-height:46px;color:#000;background:#fff;border:1px solid #111;border-radius:22px;padding:8px 14px;cursor:pointer}
+.btn{display:block;text-align:center;text-decoration:none}
+.go{background:#F5E3BF}.mint{background:#CDEBDF}.rose{background:#F9DDE7}.sky{background:#D9E8F8}
+.wide{width:100%;margin-top:12px}
+:focus-visible{outline:3px solid #BA7517;outline-offset:2px}
+.line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.big,.num,.name{font-family:Philosopher,Jost,sans-serif;font-weight:700}
+.big{font-size:38px;line-height:1.15;flex:1;margin:0;outline:none}
+.name{font-size:25px;line-height:1.25}
+.num{font-size:56px;line-height:1;margin-left:auto}
+.sub{font:400 15px/1.5 Jost,sans-serif}
+.tile{display:block;width:100%;text-align:left;border-radius:24px;padding:16px;margin-top:12px}
+.stk{width:60px;height:60px;flex:none;border-radius:50%;border:1px solid #111;object-fit:cover;display:flex;align-items:center;justify-content:center;font-size:24px;background:#EFF5FC}
+.small{width:44px;height:44px}
+.card{border:1px solid #111;border-radius:24px;overflow:hidden;margin-top:16px}
+.box{padding:16px}
+.hero{position:relative;height:190px;border-bottom:1px solid #111;background:#EFF5FC}
+.hero button{width:100%;height:100%;padding:0;border:0;border-radius:0;background:none;display:block}
+.hero img{width:100%;height:100%;object-fit:cover;display:block}
+.blank{height:100%;display:flex;align-items:center;justify-content:center;font-size:32px}
+.pill{position:absolute;left:12px;bottom:12px;border:1px solid #111;border-radius:16px;padding:4px 12px;font-size:14px;font-weight:500;pointer-events:none}
+.bar{height:12px;border:1px solid #111;border-radius:7px;margin:12px 0;overflow:hidden;background:#fff}
+.bar div{height:100%;background:#E3C27A}
+.costs{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;border-radius:16px;padding:12px;margin:12px 0;background:#FBF5E9;font-size:18px;font-weight:500}
+.media{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.cell{position:relative;height:140px}
+.cell .th{width:100%;height:100%;padding:0;overflow:hidden;border-radius:16px;background:#EFF5FC;font-size:30px}
+.cell img{width:100%;height:100%;object-fit:cover;display:block}
+.cell .x{position:absolute;top:4px;right:4px;width:44px;height:44px;padding:0}
+label{display:block;font-weight:500;margin:16px 0 4px}
+input:not([type=file]),textarea{width:100%;min-height:48px;background:#fff;color:#000;border:1px solid #111;border-radius:16px;padding:8px 12px;font:16px/1.5 Jost,sans-serif}
+.err{font-size:14px;color:#791F1F}
+.note{white-space:pre-wrap;margin-top:12px;font-size:17px}
+nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:2px solid #000;padding:10px 8px calc(10px + env(safe-area-inset-bottom));z-index:2}
+nav div{max-width:480px;margin:auto;display:flex;gap:8px}
+nav button{flex:1;min-width:0;height:70px;padding:4px 0;border-color:#000;border-radius:18px;font-size:19px;line-height:1.2;-webkit-text-stroke:.5px #000}
+nav .ti{display:block;font-size:24px;margin-bottom:4px}
+nav button:nth-child(1){background:#FBF5E9}nav button:nth-child(2){background:#FCF1F5}nav button:nth-child(3){background:#EDF7F3}
+nav [aria-current]{border-width:3px}
+nav [aria-current]:nth-child(1){background:#F5E3BF}nav [aria-current]:nth-child(2){background:#F7D0DE}nav [aria-current]:nth-child(3){background:#BFE6D7}
+#wait{position:fixed;inset:0;background:rgba(255,255,255,.94);display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:5}
+#view{position:fixed;inset:0;background:#F7F5F0;display:flex;flex-direction:column;z-index:4;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#view .top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px}
+#track{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.slide{flex:0 0 100%;height:100%;display:flex;align-items:center;justify-content:center;scroll-snap-align:start;scroll-snap-stop:always}
+.slide img,.slide video{max-width:100%;max-height:100%;object-fit:contain}
+.bit{position:fixed;top:-16px;width:9px;height:15px;z-index:3;pointer-events:none;animation:drop 2s ease-in forwards}
+@keyframes drop{to{transform:translateY(105vh) rotate(500deg);opacity:0}}
+</style>
+</head>
+<body>
+<main>
+<div id="head" class="line"></div>
+<div id="msg" class="sub" aria-live="polite" style="margin-top:8px"></div>
+<div id="body"></div>
+</main>
+<nav id="nav" hidden><div>
+<button data-s="menu"><i class="ti ti-home" aria-hidden="true"></i>Home</button>
+<button data-s="pending"><i class="ti ti-clock" aria-hidden="true"></i>Pending</button>
+<button data-s="done"><i class="ti ti-trophy" aria-hidden="true"></i>Completed</button>
+</div></nav>
+<div id="view" role="dialog" aria-modal="true" aria-label="Photo and video viewer" hidden>
+<div class="top"><button id="vx" aria-label="Close"><i class="ti ti-x" aria-hidden="true"></i></button><span id="vc" aria-live="polite"></span><button id="vs" class="mint"><i class="ti ti-download" aria-hidden="true"></i> Save</button></div>
+<div id="track"></div>
+<div class="top"><button id="vp" aria-label="Previous"><i class="ti ti-arrow-left" aria-hidden="true"></i></button><button id="vn" aria-label="Next"><i class="ti ti-arrow-right" aria-hidden="true"></i></button></div>
+</div>
+<div id="wait" role="status" hidden><div><div class="name">Please wait</div><div id="wt"></div></div></div>
+
+<script>
+const CLIENT_ID='131330545026-di0cge0b73kqdldpql3ckmnjfj3ov8v0.apps.googleusercontent.com';
+const SCOPE='https://www.googleapis.com/auth/drive.file';
+const API='https://www.googleapis.com/drive/v3';
+const UP='https://www.googleapis.com/upload/drive/v3';
+const $=id=>document.getElementById(id);
+
+let token=null,exp=0,me=null,quota={},doc={tasks:[]},fileId=null,folderId=null;
+let state={s:'login'},busy=false,chain=Promise.resolve(),sound=null;
+const urls=new Map();
+
+/* Google sign-in */
+function ask(prompt){
+  return new Promise((ok,no)=>{
+    if(!window.google||!google.accounts||!google.accounts.oauth2)return no(Error('Google sign-in is still loading. Try again in a moment.'));
+    const o={client_id:CLIENT_ID,scope:SCOPE,
+      callback:r=>{
+        if(r.error)return no(Error('Google sign-in did not finish. Please try again.'));
+        if(!google.accounts.oauth2.hasGrantedAllScopes(r,SCOPE))return no(Error('Please allow Google Drive access, so your list can be saved.'));
+        ok(r);
+      },
+      error_callback:e=>no(Error(e.type==='popup_closed'?'Sign-in was closed before it finished.':'The sign-in window could not open. Please allow pop-ups.'))};
+    if(me)o.login_hint=me.emailAddress;
+    google.accounts.oauth2.initTokenClient(o).requestAccessToken({prompt});
+  });
+}
+async function about(t){
+  const r=await fetch(API+'/about?fields=user(displayName,emailAddress,permissionId),storageQuota(limit,usage)',{headers:{Authorization:'Bearer '+t}});
+  if(!r.ok)throw Error('Google Drive is not ready ('+r.status+'). Check that the Google Drive API is enabled.');
+  return r.json();
+}
+async function auth(){
+  if(token&&Date.now()<exp-120000)return;
+  const r=await ask(me?'':'select_account'),a=await about(r.access_token);
+  if(me&&a.user.permissionId!==me.permissionId)throw Error('That is a different Google account. Log out first to switch.');
+  token=r.access_token;exp=Date.now()+r.expires_in*1000;me=a.user;quota=a.storageQuota||{};
+  try{sessionStorage.setItem('mbl',JSON.stringify({token,exp}));}catch(e){}
+}
+async function signIn(){
+  await run('Opening your list...',async()=>{
+    await auth();
+    try{await openData();}catch(e){forget();throw e;}
+    show({s:'menu'},true);
+  });
+}
+function forget(){
+  token=null;exp=0;me=null;quota={};doc={tasks:[]};fileId=folderId=null;
+  urls.forEach(p=>p.then(u=>URL.revokeObjectURL(u.url),()=>{}));urls.clear();
+  try{sessionStorage.removeItem('mbl');}catch(e){}
+}
+
+/* Google Drive */
+async function req(url,o={}){
+  if(!token||Date.now()>exp)throw Error('Your session ended. Open Profile and tap Reconnect.');
+  let r;
+  try{r=await fetch(url,{...o,headers:{...o.headers,Authorization:'Bearer '+token}});}
+  catch(e){throw Error('Could not reach Google Drive. Check your internet connection.');}
+  if(r.status===401){exp=0;throw Error('Your session ended. Open Profile and tap Reconnect.');}
+  if(!r.ok){
+    let why='';try{why=(await r.json()).error.errors[0].reason;}catch(e){}
+    throw Error(why==='storageQuotaExceeded'?'Your Google storage is full.':'Google Drive could not do that ('+r.status+'). Please try again.');
+  }
+  return r;
+}
+const sendJson=(url,method,body)=>req(url,{method,headers:{'Content-Type':'application/json; charset=UTF-8'},body:JSON.stringify(body)});
+async function openData(){
+  const q=encodeURIComponent("appProperties has { key='mbl' and value='data' }");
+  const list=(await(await req(API+'/files?q='+q+'&spaces=drive&orderBy=createdTime&fields=files(id,trashed,parents)')).json()).files;
+  const live=list.find(f=>!f.trashed);
+  if(live){fileId=live.id;folderId=live.parents?live.parents[0]:null;doc=await read();return;}
+  if(list.length)throw Error('Your bucket list is in the Google Drive bin. Restore it there, then sign in again.');
+  folderId=(await(await sendJson(API+'/files?fields=id','POST',{name:'My Bucket List',mimeType:'application/vnd.google-apps.folder'})).json()).id;
+  fileId=(await(await sendJson(API+'/files?fields=id','POST',{name:'bucket-list-data.json',mimeType:'application/json',parents:[folderId],appProperties:{mbl:'data'}})).json()).id;
+  doc={tasks:[]};await write(doc);
+}
+async function read(){
+  const t=await(await req(API+'/files/'+fileId+'?alt=media',{cache:'no-store'})).text();
+  if(!t.trim())return{tasks:[]};
+  let d;try{d=JSON.parse(t);}catch(e){}
+  if(!d||!Array.isArray(d.tasks))throw Error('Your saved list could not be read, so nothing was changed.');
+  return d;
+}
+const write=d=>sendJson(UP+'/files/'+fileId+'?uploadType=media','PATCH',d);
+/* Always changes the newest copy, so two phones do not overwrite each other */
+function change(fn){
+  const p=chain.then(async()=>{const d=await read();fn(d);await write(d);doc=d;});
+  chain=p.catch(()=>{});return p;
+}
+async function upload(blob,name,progress){
+  const type=blob.type||'application/octet-stream',meta={name,mimeType:type,appProperties:{mbl:'media'}};
+  if(folderId)meta.parents=[folderId];
+  const r=await req(UP+'/files?uploadType=resumable&fields=id',{method:'POST',headers:{'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':type},body:JSON.stringify(meta)});
+  const to=r.headers.get('Location');if(!to)throw Error('The upload could not start. Please try again.');
+  return new Promise((ok,no)=>{
+    const x=new XMLHttpRequest();x.open('PUT',to);
+    x.upload.onprogress=e=>{if(progress&&e.lengthComputable)progress(Math.round(e.loaded/e.total*100));};
+    x.onload=()=>{if(x.status>=200&&x.status<300){try{ok(JSON.parse(x.responseText).id);}catch(e){no(Error('The upload did not finish.'));}}else no(Error(x.status===403?'The upload was refused. Your Google storage may be full.':'The upload failed. Please try again.'));};
+    x.onerror=()=>no(Error('The upload stopped. Check your internet connection.'));
+    x.send(blob);
+  });
+}
+async function shrink(file){
+  if(!file.type.startsWith('image/'))return null;
+  const u=URL.createObjectURL(file);
+  try{
+    const i=new Image();i.src=u;await i.decode();
+    const k=Math.min(1,640/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');
+    c.width=Math.max(1,Math.round(i.naturalWidth*k));c.height=Math.max(1,Math.round(i.naturalHeight*k));
+    c.getContext('2d').drawImage(i,0,0,c.width,c.height);
+    return await new Promise(r=>c.toBlob(r,'image/jpeg',.78));
+  }catch(e){return null;}finally{URL.revokeObjectURL(u);}
+}
+/* Uploads new files. A retry skips the ones that already finished. */
+async function saveFiles(items){
+  const fresh=items.filter(m=>m.file&&!m.ref),need=fresh.reduce((a,m)=>a+m.file.size,0);
+  if(fresh.length&&quota.limit&&+quota.usage+need>+quota.limit)throw Error('There is not enough Google storage for these files. Remove some, or get more storage.');
+  for(let i=0;i<fresh.length;i++){
+    const m=fresh[i],say=p=>wait('Uploading '+(i+1)+' of '+fresh.length+': '+p+'%. Keep this page open.');say(0);
+    const id=await upload(m.file,m.file.name||'memory',say),small=await shrink(m.file);
+    let thumb=null;if(small){try{thumb=await upload(small,'small-'+(m.file.name||'photo')+'.jpg');}catch(e){}}
+    m.ref={id,thumb,name:m.file.name||'memory',type:m.file.type};quota.usage=+quota.usage+m.file.size;
+  }
+  return items.map(m=>m.ref||m);
+}
+function bin(refs){
+  refs.filter(Boolean).forEach(r=>[r.id,r.thumb].filter(Boolean).forEach(id=>sendJson(API+'/files/'+id,'PATCH',{trashed:true}).catch(()=>{})));
+}
+function load(id){
+  if(!urls.has(id)){
+    const p=req(API+'/files/'+id+'?alt=media').then(r=>r.blob()).then(blob=>({blob,url:URL.createObjectURL(blob)}));
+    p.catch(()=>urls.delete(id));urls.set(id,p);
+  }
+  return urls.get(id);
+}
+
+/* Helpers */
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>iso(new Date());
+const gap=(a,b)=>Math.max(0,Math.round((Date.parse(b)-Date.parse(a))/864e5));
+const days=n=>n+(n===1?' day':' days');
+const date=s=>new Date(s+'T00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+const money=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+const sum=(a,k)=>a.reduce((s,t)=>s+(+t[k]||0),0);
+const isVideo=m=>(m.type||(m.file&&m.file.type)||'').startsWith('video/');
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
+function icon(n){const i=el('i','ti ti-'+n);i.setAttribute('aria-hidden','true');return i;}
+function btn(text,ic,fn,cls){const b=el('button',cls);b.type='button';if(ic)b.append(icon(ic),' ');b.append(text);b.onclick=fn;return b;}
+function wait(t){$('wt').textContent=t||'';$('wait').hidden=!t;}
+function say(t){$('msg').textContent=t;scrollTo(0,0);}
+async function run(text,fn){
+  if(busy)return;busy=true;wait(text);
+  try{await fn();}catch(e){say(e.message||'Something went wrong. Please try again.');}
+  finally{busy=false;wait('');}
+}
+addEventListener('beforeunload',e=>{if(busy)e.preventDefault();});
+const seen=new IntersectionObserver(list=>list.forEach(x=>{if(x.isIntersecting){seen.unobserve(x.target);x.target.start();}}),{rootMargin:'300px'});
+function picture(m,cls){
+  if(m&&m.file&&!isVideo(m)){const i=el('img',cls);i.src=m.url;i.alt='';return i;}
+  const box=el('div',(cls||'')+' blank');box.append(icon(m&&isVideo(m)?'player-play':'photo'));
+  if(m&&m.id&&!isVideo(m)){
+    box.start=()=>load(m.thumb||m.id).then(u=>{const i=el('img',cls);i.alt='';i.onerror=()=>i.replaceWith(box);i.src=u.url;box.replaceWith(i);}).catch(()=>{});
+    seen.observe(box);
+  }
+  return box;
+}
+function gallery(items,onRemove){
+  const g=el('div','media');
+  items.forEach((m,n)=>{
+    const c=el('div','cell'),b=el('button','th');b.type='button';b.setAttribute('aria-label','Open '+(isVideo(m)?'video ':'photo ')+(n+1));
+    b.append(picture(m));b.onclick=()=>openView(items,n);c.append(b);
+    if(onRemove){const x=btn('','x',()=>onRemove(m),'x');x.setAttribute('aria-label','Remove item '+(n+1));c.append(x);}
+    g.append(c);
+  });
+  return g;
+}
+function picker(text,accept,multiple,fn){
+  const w=el('div'),i=el('input');i.type='file';i.accept=accept;i.multiple=multiple;i.hidden=true;
+  i.onchange=()=>{fn([...i.files].map(file=>({file,url:URL.createObjectURL(file)})));i.value='';};
+  w.append(btn(text,'camera',()=>i.click(),'sky'),i);return w;
+}
+function field(form,id,text,type,value,hint){
+  const l=el('label','',text);l.htmlFor=id;const i=el(type==='area'?'textarea':'input');i.id=id;
+  if(type==='area')i.rows=7;else i.type=type;
+  i.value=value==null?'':value;if(hint)i.placeholder=hint;
+  if(type==='number'){i.min=0;i.step='any';i.inputMode='decimal';}
+  const e=el('div','err');e.id=id+'E';e.setAttribute('aria-live','polite');i.setAttribute('aria-describedby',e.id);
+  i.oninput=()=>{e.textContent='';};form.append(l,i,e);return i;
+}
+function fail(id,text){$(id+'E').textContent=text;$(id).focus();}
+const badCost=i=>i.value===''||!(+i.value>=0);
+const meter=p=>{const b=el('div','bar'),i=el('div');i.style.width=Math.min(100,p)+'%';b.append(i);return b;};
+
+/* Moving between screens */
+function show(next,replace,note){
+  state=next;history[replace?'replaceState':'pushState'](next,'');render(note);scrollTo(0,0);$('title').focus({preventScroll:true});
+}
+onpopstate=e=>{
+  if(busy){history.pushState(state,'');return;}
+  if(!$('view').hidden){hideView();return;}
+  state=me?(e.state&&e.state.s!=='login'?e.state:{s:'menu'}):{s:'login'};render();
+};
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show({s:b.dataset.s}));
+
+/* Photo and video viewer */
+let shown=[],at=0,lastFocus=null;
+function openView(items,n){
+  shown=items;at=n;lastFocus=document.activeElement;const t=$('track');t.textContent='';
+  items.forEach(()=>{const s=el('div','slide');s.append(el('span','','Loading...'));t.append(s);});
+  $('view').hidden=false;document.body.style.overflow='hidden';history.pushState(state,'');
+  $('vp').style.visibility=$('vn').style.visibility=items.length>1?'visible':'hidden';
+  t.scrollLeft=n*t.clientWidth;fill();$('vx').focus();
+}
+async function fillOne(n){
+  const m=shown[n],s=$('track').children[n];if(!m||!s||s.dataset.on)return;s.dataset.on=1;
+  try{
+    const u=m.file?{url:m.url}:await load(m.id);if(!s.isConnected)return;
+    const e=el(isVideo(m)?'video':'img');e.src=u.url;
+    if(isVideo(m)){e.controls=true;e.playsInline=true;}else e.alt='Photo '+(n+1);
+    s.replaceChildren(e);
+  }catch(e){delete s.dataset.on;s.textContent=e.message;}
+}
+function fill(){
+  $('vc').textContent=(at+1)+' of '+shown.length;fillOne(at);
+  [at-1,at+1].forEach(n=>{if(shown[n]&&!isVideo(shown[n]))fillOne(n);});
+}
+$('track').onscroll=()=>{
+  const t=$('track'),n=Math.round(t.scrollLeft/t.clientWidth);
+  if(n!==at&&shown[n]){at=n;t.querySelectorAll('video').forEach(v=>v.pause());fill();}
+};
+function hideView(){$('track').textContent='';$('view').hidden=true;document.body.style.overflow='';if(lastFocus&&lastFocus.isConnected)lastFocus.focus();}
+const step=d=>{const t=$('track');t.scrollTo({left:(at+d)*t.clientWidth,behavior:'smooth'});};
+$('vx').onclick=()=>history.back();$('vp').onclick=()=>step(-1);$('vn').onclick=()=>step(1);
+addEventListener('keydown',e=>{
+  if($('view').hidden)return;
+  if(e.key==='Escape')history.back();
+  if(e.target.tagName!=='VIDEO'){if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1);}
+});
+$('vs').onclick=async()=>{
+  const m=shown[at];
+  try{
+    const u=m.file?{blob:m.file,url:m.url}:await load(m.id),name=m.name||(m.file&&m.file.name)||'memory';
+    const apple=/iPhone|iPad/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+    if(apple&&navigator.canShare){
+      const f=new File([u.blob],name,{type:u.blob.type||m.type});
+      if(navigator.canShare({files:[f]})){await navigator.share({files:[f]});return;}
+    }
+    const a=el('a');a.href=u.url;a.download=name;document.body.append(a);a.click();a.remove();$('vc').textContent='Download started';
+  }catch(e){if(e.name!=='AbortError')$('vc').textContent=e.name==='NotAllowedError'?'Ready. Tap Save again.':e.message;}
+};
+
+/* Celebration */
+function party(){
+  if(sound){
+    [[523,0,.14],[523,.16,.14],[523,.32,.14],[659,.48,.3],[523,.8,.14],[659,.96,.14],[784,1.12,.7]].forEach(([f,t,l])=>{
+      const o=sound.createOscillator(),g=sound.createGain(),s=sound.currentTime+.05+t;o.type='sawtooth';o.frequency.value=f;o.connect(g);g.connect(sound.destination);
+      g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(.18,s+.01);g.gain.exponentialRampToValueAtTime(.0001,s+l);o.start(s);o.stop(s+l+.05);
+    });
+  }
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  for(let i=0;i<30;i++){
+    const b=el('span','bit');b.style.left=i*3.3+1+'%';b.style.background=['#F0997B','#FAC775','#5DCAA5','#AFA9EC'][i%4];
+    b.style.animationDelay=(i*7%10)/14+'s';b.onanimationend=()=>b.remove();document.body.append(b);
+  }
+}
+
+/* Screens */
+function render(note){
+  const s=state.s,p=doc.tasks.filter(t=>!t.end),d=doc.tasks.filter(t=>t.end).sort((a,b)=>b.end.localeCompare(a.end)),n=doc.tasks.length;
+  const head=$('head'),body=$('body');head.textContent='';body.textContent='';$('nav').hidden=s==='login';
+  document.querySelectorAll('nav button').forEach(b=>{if(b.dataset.s===s)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
+  if(['edit','finish','profile'].includes(s)){const b=btn('','arrow-left',()=>history.back());b.setAttribute('aria-label','Back');head.append(b);}
+  const text={login:'My bucket list',menu:!n?'What will you do first?':p.length?p.length+(p.length===1?' dream':' dreams')+' to go':'You did them all!',pending:'Pending',done:'Completed',edit:state.id?'Edit dream':'New dream',finish:'Your memory',profile:'Profile'}[s];
+  const h=el('h1','big',text);h.id='title';h.tabIndex=-1;head.append(h);
+  if(s==='menu'){const b=btn('','user',()=>show({s:'profile'}),'go');b.setAttribute('aria-label','Open profile');head.append(b);}
+  $('msg').textContent=note||{login:'Dream it, do it, remember it.',menu:n?d.length+' of '+n+' completed':'Add your first task to get started.',pending:p.length+' waiting for you',done:d.length?d.length+(d.length===1?' memory':' memories')+' made':'Your completed tasks will appear here.',edit:'Save it now, live it later.',finish:'Save it while it is fresh.',profile:''}[s];
+  const add=()=>btn('Add a task','plus',()=>show({s:'edit'}),'go wide');
+  if(s==='login')body.append(btn('Sign in with Google','login',signIn,'go wide'),el('p','sub','Your list is saved in your own Google Drive. Only you can see it.'));
+  if(s==='menu'){
+    body.append(meter(n?d.length/n*100:0));
+    if(quota.limit&&quota.usage/quota.limit>=.8)body.append(storage());
+    body.append(add(),tile('Pending',p,'#FCF1F5','pending','Estimated cost: '+money(sum(p,'cost'))),tile('Completed',d,'#EDF7F3','done',d.length?'Spent '+money(sum(d,'actual'))+' (estimated '+money(sum(d,'cost'))+')':'Nothing completed yet'));
+  }
+  if(s==='pending'){body.append(add());p.forEach(t=>body.append(pendingCard(t)));}
+  if(s==='done')d.forEach(t=>body.append(doneCard(t)));
+  if(s==='edit')editScreen(body);
+  if(s==='finish')finishScreen(body);
+  if(s==='profile')profileScreen(body);
+}
+function tile(name,items,color,s,line){
+  const b=el('button','tile');b.type='button';b.style.background=color;const h=el('div','line');h.append(el('span','name',name),el('span','num',items.length));b.append(h);
+  items.slice(0,3).forEach(t=>{const r=el('div','line');r.style.cssText='margin-top:8px;flex-wrap:nowrap';r.append(picture(t.cover,'stk small'),el('span','sub',t.name));b.append(r);});
+  if(items.length>3)b.append(el('div','sub','+ '+(items.length-3)+' more'));
+  b.append(el('div','sub',line));b.onclick=()=>show({s});return b;
+}
+function hero(t,text,color){
+  const h=el('div','hero');
+  if(t.cover){const b=el('button');b.type='button';b.setAttribute('aria-label','Open photo for '+t.name);b.append(picture(t.cover));b.onclick=()=>openView([t.cover],0);h.append(b);}
+  else h.append(picture(null));
+  const p=el('div','pill',text);p.style.background=color;h.append(p);return h;
+}
+function removeBtn(t){
+  let armed=false;
+  const b=btn('Delete','trash',()=>{
+    if(!armed){armed=true;b.textContent='Tap again to delete';return;}
+    run('Deleting...',async()=>{
+      await auth();await change(d=>{d.tasks=d.tasks.filter(x=>x.id!==t.id);});
+      bin([t.cover,...(t.media||[])]);render('Deleted. Its photos and videos are in your Google Drive bin.');
+    });
+  },'rose');return b;
+}
+function pendingCard(t){
+  const c=el('div','card'),m=el('div','box'),k=el('div','line');k.style.marginTop='12px';
+  k.append(btn('Complete','check',()=>show({s:'finish',id:t.id}),'mint'),btn('Edit','edit',()=>show({s:'edit',id:t.id}),'sky'),removeBtn(t));
+  m.append(el('div','name',t.name),el('div','sub','Estimated cost: '+money(t.cost)),el('div','sub','Created '+date(t.created)),k);
+  c.append(hero(t,'Pending for '+days(gap(t.created,today())),'#FCF1F5'),m);return c;
+}
+function doneCard(t){
+  const c=el('div','card'),m=el('div','box'),x=t.actual-t.cost,q=el('div','costs');
+  m.append(el('div','name',t.name),el('div','sub','Took '+days(gap(t.created,t.end))));
+  if(t.note)m.append(el('div','note',t.note));
+  if(t.media&&t.media.length)m.append(gallery(t.media));
+  [['Estimated',t.cost],['Actual',t.actual]].forEach(a=>{const r=el('div');r.append(el('div','sub',a[0]),el('div','',money(a[1])));q.append(r);});
+  const r=el('div','sub',x>0?money(x)+' over your estimate':x<0?money(-x)+' under your estimate':'Exactly on your estimate');r.style.gridColumn='1/-1';q.append(r);
+  const k=el('div','line');
+  k.append(btn('Edit','edit',()=>show({s:'finish',id:t.id}),'sky'),btn('Move to pending','arrow-back-up',()=>run('Moving...',async()=>{
+    await auth();await change(d=>{const y=d.tasks.find(z=>z.id===t.id);if(y)delete y.end;});render('Moved back to Pending.');
+  })),removeBtn(t));
+  m.append(q,k);c.append(hero(t,'Completed '+date(t.end),'#EDF7F3'),m);return c;
+}
+function submit(text,ic,cls){const b=btn(text,ic,null,cls+' wide');b.type='submit';return b;}
+function editScreen(body){
+  const t=doc.tasks.find(x=>x.id===state.id)||null,f=el('form');f.noValidate=true;let cover=t&&t.cover||null;
+  const top=el('div','line');top.style.marginTop='16px';top.append(picture(cover,'stk'));
+  top.append(picker('Task photo','image/*',false,x=>{if(!x[0])return;cover=x[0];top.firstChild.replaceWith(picture(cover,'stk'));}));f.append(top);
+  const name=field(f,'name','Task name','text',t&&t.name,'See the northern lights');name.maxLength=100;
+  const on=field(f,'on','Creation date','date',t?t.created:today());on.max=today();
+  const cost=field(f,'cost','Estimated cost (₹)','number',t&&t.cost,'50000');
+  f.append(submit('Save task','check','go'));
+  f.onsubmit=e=>{
+    e.preventDefault();
+    if(!name.value.trim())return fail('name','Enter a task name');
+    if(!on.value||on.value>today())return fail('on','Choose today or an earlier date');
+    if(badCost(cost))return fail('cost','Enter a cost, or 0 if it is free');
+    run('Saving...',async()=>{
+      await auth();const old=t&&t.cover,saved=cover?(await saveFiles([cover]))[0]:null;wait('Saving...');
+      const v={name:name.value.trim(),created:on.value,cost:+cost.value,cover:saved};
+      await change(d=>{
+        if(!t){d.tasks.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),media:[],note:'',...v});return;}
+        const y=d.tasks.find(z=>z.id===t.id);if(!y)throw Error('This task was deleted on another device.');Object.assign(y,v);
+      });
+      if(old&&saved&&old.id!==saved.id)bin([old]);
+      show({s:'pending'},true,t?'Task updated.':'Task added.');
+    });
+  };
+  body.append(f);
+}
+function finishScreen(body){
+  const t=doc.tasks.find(x=>x.id===state.id);if(!t){body.append(el('p','','This task is no longer here.'));return;}
+  const f=el('form'),was=!!t.end;f.noValidate=true;let items=[...(t.media||[])];
+  const top=el('div','line');top.style.margin='16px 0';top.append(picture(t.cover,'stk'),el('span','name',t.name));
+  const drop=m=>{items=items.filter(x=>x!==m);redraw();};
+  let g=gallery(items,drop);const redraw=()=>{const k=gallery(items,drop);g.replaceWith(k);g=k;};
+  f.append(top,picker('Add photos and videos','image/,video/',true,x=>{items.push(...x);redraw();}),g);
+  const note=field(f,'note','My experience','area',t.note,'What happened? How did it feel?');
+  const actual=field(f,'actual','Actual cost (₹)','number',t.actual);f.append(el('div','sub','You estimated '+money(t.cost)));
+  const end=field(f,'end','Completed on','date',t.end||today());end.min=t.created;end.max=today();
+  f.append(submit(was?'Save changes':'Mark as completed','trophy','mint'));
+  f.onsubmit=e=>{
+    e.preventDefault();
+    if(badCost(actual))return fail('actual','Enter what you spent, or 0 if it was free');
+    if(!end.value||end.value<t.created||end.value>today())return fail('end','Choose a date from '+date(t.created)+' to today');
+    try{const C=window.AudioContext||window.webkitAudioContext;if(C){sound=sound||new C();sound.resume();}}catch(x){}
+    run('Saving...',async()=>{
+      await auth();const media=await saveFiles(items);wait('Saving your memory...');
+      await change(d=>{
+        const y=d.tasks.find(z=>z.id===t.id);if(!y)throw Error('This task was deleted on another device.');
+        Object.assign(y,{media,note:note.value.trim(),actual:+actual.value,end:end.value});
+      });
+      bin((t.media||[]).filter(m=>!media.some(x=>x.id===m.id)));
+      show({s:'done'},true,was?'Memory updated.':'You did it! "'+t.name+'" is complete.');if(!was)party();
+    });
+  };
+  body.append(f);
+}
+function storage(){
+  const c=el('div','card box'),gb=n=>(n/1073741824).toFixed(1);c.style.background='#FBF5E9';
+  if(!quota.limit){c.append(el('div','name','Google storage'),el('div','sub',gb(+quota.usage||0)+' GB used'));return c;}
+  const p=Math.round(quota.usage/quota.limit*100);
+  c.append(el('div','name',p>=100?'Storage is full':p>=95?'Almost full':p>=80?'Storage is filling up':'Google storage'),meter(p),el('div','sub',gb(quota.usage)+' of '+gb(quota.limit)+' GB used ('+p+'%)'));
+  if(p>=80){c.style.background=p>=95?'#F9DDE7':'#FBF5E9';const a=el('a','btn go wide','Get more storage');a.href='https://one.google.com/storage';a.target='_blank';a.rel='noopener';c.append(a);}
+  return c;
+}
+function profileScreen(body){
+  const m=el('div','card box');m.append(el('div','name',me.displayName||'You'),el('div','sub',me.emailAddress));
+  const v=el('div','card box');v.style.background='#EDF7F3';v.append(el('div','name','Private to you'),el('div','sub','Everything is in the "My Bucket List" folder in your own Google Drive. Please do not delete or edit that folder.'));
+  body.append(m,storage(),v,
+    btn('Reconnect and refresh','refresh',()=>run('Refreshing...',async()=>{await auth();quota=(await about(token)).storageQuota||{};doc=await read();render('Everything is up to date.');}),'sky wide'),
+    btn('Share app','share',async()=>{
+      const url=location.origin+location.pathname;
+      try{if(navigator.share)await navigator.share({title:'My Bucket List',url});else{await navigator.clipboard.writeText(url);say('App link copied.');}}
+      catch(e){if(e.name!=='AbortError')say('Share this link: '+url);}
+    },'mint wide'),
+    btn('Log out','logout',()=>{forget();show({s:'login'},true,'You are logged out.');},'rose wide'));
+}
+
+/* Start */
+render();
+(async()=>{
+  let x=null;try{x=JSON.parse(sessionStorage.getItem('mbl'));}catch(e){}
+  if(!x||x.exp<Date.now()+120000)return;
+  run('Opening your list...',async()=>{
+    try{const a=await about(x.token);token=x.token;exp=x.exp;me=a.user;quota=a.storageQuota||{};await openData();}
+    catch(e){forget();throw e;}
+    show({s:'menu'},true);
+  });
+})();
+</script>
+</body>
+</html>
