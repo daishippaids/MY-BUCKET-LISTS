@@ -499,5 +499,177 @@ render();
   });
 })();
 </script>
+<!-- Faster saving -->
+<style>
+#bar{position:fixed;left:12px;right:12px;bottom:calc(104px + env(safe-area-inset-bottom));max-width:456px;margin:auto;background:#FBF5E9;border:1px solid #111;border-radius:18px;padding:10px 14px;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:15px}
+</style>
+<div id="bar" role="status" hidden><span id="barText"></span><button id="barBtn" class="go">Try again</button></div>
+<script>
+const jobs=[];let working=false;
+const refOf=m=>m?(m.ref||m):null;
+
+function bar(text,failed){$('barText').textContent=text;$('bar').hidden=!text;$('barBtn').hidden=!failed;}
+$('barBtn').onclick=async()=>{try{await auth();work();}catch(e){bar(e.message,true);}};
+addEventListener('beforeunload',e=>{if(jobs.length){e.preventDefault();e.returnValue='';}});
+
+/* Shows waiting changes on top of the saved list */
+function overlay(d,list){
+  const v={...d,tasks:d.tasks.map(t=>({...t}))};
+  list.forEach(j=>j.fn(v));return v;
+}
+function addJob(j){jobs.push(j);doc=overlay(doc,[j]);work();}
+function change(fn){addJob({fn});return Promise.resolve();}
+async function work(){
+  if(working||!jobs.length)return;
+  working=true;bar('Saving...');
+  while(jobs.length){
+    const j=jobs[0];
+    try{
+      if(j.prep)await j.prep();
+      bar('Saving...');
+      const d=await read();j.fn(d);await write(d);
+      jobs.shift();doc=overlay(d,jobs);
+      if(j.after)j.after();
+    }catch(e){working=false;bar('Not saved yet. '+e.message,true);return;}
+  }
+  working=false;bar('Saved');setTimeout(()=>{if(!jobs.length)bar('');},1500);
+}
+function forget(){
+  if(jobs.length){say('Some changes are still saving. Please wait before logging out.');throw Error('Still saving');}
+  token=null;exp=0;me=null;quota={};doc={tasks:[]};fileId=folderId=null;
+  urls.forEach(p=>p.then(u=>URL.revokeObjectURL(u.url),()=>{}));urls.clear();
+  try{sessionStorage.removeItem('mbl');}catch(e){}
+}
+
+/* Faster uploads */
+async function resize(file,max,quality){
+  if(!file.type.startsWith('image/'))return null;
+  const u=URL.createObjectURL(file);
+  try{
+    const i=new Image();i.src=u;await i.decode();
+    const k=Math.min(1,max/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');
+    c.width=Math.max(1,Math.round(i.naturalWidth*k));c.height=Math.max(1,Math.round(i.naturalHeight*k));
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0,c.width,c.height);
+    return await new Promise(r=>c.toBlob(r,'image/jpeg',quality));
+  }catch(e){return null;}finally{URL.revokeObjectURL(u);}
+}
+async function sendFile(blob,name,progress){
+  if(blob.size>4e6)return upload(blob,name,progress);
+  const type=blob.type||'application/octet-stream',meta={name,mimeType:type,appProperties:{mbl:'media'}},line='mbl'+Math.random().toString(36).slice(2);
+  if(folderId)meta.parents=[folderId];
+  const body=new Blob(['--'+line+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+'\r\n--'+line+'\r\nContent-Type: '+type+'\r\n\r\n',blob,'\r\n--'+line+'--']);
+  const r=await req(UP+'/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+line},body});
+  return(await r.json()).id;
+}
+const keep=(id,blob)=>urls.set(id,Promise.resolve({blob,url:URL.createObjectURL(blob)}));
+async function sendCover(m){
+  if(!m||!m.file||m.ref)return;
+  bar('Uploading task photo...');
+  const small=await resize(m.file,1280,.82),blob=small&&small.size<m.file.size?small:m.file;
+  const name=blob===small?(m.file.name||'photo').replace(/\.[^.]+$/,'')+'.jpg':m.file.name||'photo';
+  const id=await sendFile(blob,name);keep(id,blob);
+  m.ref={id,thumb:null,name,type:blob.type};
+}
+async function sendMemory(m){
+  if(m.ref||m.gone)return;
+  const what=isVideo(m)?'video':'photo';bar('Uploading '+what+'... Keep the app open.');
+  const small=await resize(m.file,640,.78);
+  const [id,thumb]=await Promise.all([
+    sendFile(m.file,m.file.name||'memory',p=>bar('Uploading '+what+': '+p+'%. Keep the app open.')),
+    small?sendFile(small,'small-'+(m.file.name||'photo')+'.jpg').catch(()=>null):null
+  ]);
+  keep(id,m.file);if(thumb)keep(thumb,small);
+  m.ref={id,thumb,name:m.file.name||'memory',type:m.file.type};
+  quota.usage=(+quota.usage||0)+m.file.size;
+}
+function noRoom(files){
+  const need=files.reduce((a,m)=>a+m.file.size,0);
+  return quota.limit&&(+quota.usage||0)+need>+quota.limit;
+}
+
+/* Screens that save without waiting */
+function removeBtn(t){
+  let armed=false;
+  const b=btn('Delete','trash',async()=>{
+    if(!armed){armed=true;b.textContent='Tap again to delete';return;}
+    try{await auth();}catch(e){say(e.message);return;}
+    const now=doc.tasks.find(x=>x.id===t.id)||t,files=[now.cover,...(now.media||[])].filter(Boolean);
+    files.forEach(m=>{if(m.file)m.gone=true;});
+    addJob({fn:d=>{d.tasks=d.tasks.filter(x=>x.id!==t.id);},after:()=>bin(files.map(refOf).filter(r=>r.id))});
+    render('Deleted. Its photos and videos go to your Google Drive bin.');
+  },'rose');return b;
+}
+function editScreen(body){
+  const t=doc.tasks.find(x=>x.id===state.id)||null,f=el('form');f.noValidate=true;let cover=t&&t.cover||null,sent=false;
+  const top=el('div','line');top.style.marginTop='16px';top.append(picture(cover,'stk'));
+  top.append(picker('Task photo','image/*',false,x=>{if(!x[0])return;cover=x[0];top.firstChild.replaceWith(picture(cover,'stk'));}));f.append(top);
+  const name=field(f,'name','Task name','text',t&&t.name,'See the northern lights');name.maxLength=100;
+  const on=field(f,'on','Creation date','date',t?t.created:today());on.max=today();
+  const cost=field(f,'cost','Estimated cost (₹)','number',t&&t.cost,'50000');
+  f.append(submit('Save task','check','go'));
+  f.onsubmit=async e=>{
+    e.preventDefault();if(sent)return;
+    if(!name.value.trim())return fail('name','Enter a task name');
+    if(!on.value||on.value>today())return fail('on','Choose today or an earlier date');
+    if(badCost(cost))return fail('cost','Enter a cost, or 0 if it is free');
+    sent=true;
+    try{await auth();}catch(x){sent=false;say(x.message);return;}
+    const id=t?t.id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),old=t&&t.cover;
+    const v={name:name.value.trim(),created:on.value,cost:+cost.value};
+    addJob({
+      prep:()=>sendCover(cover),
+      fn:d=>{
+        let y=d.tasks.find(z=>z.id===id);
+        if(!y){if(t)return;y={id,media:[],note:''};d.tasks.unshift(y);}
+        Object.assign(y,v,{cover:refOf(cover)});
+      },
+      after:()=>{const o=refOf(old);if(o&&o.id&&old!==cover)bin([o]);}
+    });
+    show({s:'pending'},true,t?'Task updated.':'Task added.');
+  };
+  body.append(f);
+}
+function finishScreen(body){
+  const t=doc.tasks.find(x=>x.id===state.id);if(!t){body.append(el('p','','This task is no longer here.'));return;}
+  const f=el('form'),was=!!t.end,before=[...(t.media||[])];f.noValidate=true;let items=[...before],sent=false;
+  const top=el('div','line');top.style.margin='16px 0';top.append(picture(t.cover,'stk'),el('span','name',t.name));
+  const drop=m=>{items=items.filter(x=>x!==m);redraw();};
+  let g=gallery(items,drop);const redraw=()=>{const k=gallery(items,drop);g.replaceWith(k);g=k;};
+  f.append(top,picker('Add photos and videos','image/,video/',true,x=>{items.push(...x);redraw();}),g);
+  const note=field(f,'note','My experience','area',t.note,'What happened? How did it feel?');
+  const actual=field(f,'actual','Actual cost (₹)','number',t.actual);f.append(el('div','sub','You estimated '+money(t.cost)));
+  const end=field(f,'end','Completed on','date',t.end||today());end.min=t.created;end.max=today();
+  f.append(submit(was?'Save changes':'Mark as completed','trophy','mint'));
+  f.onsubmit=async e=>{
+    e.preventDefault();if(sent)return;
+    if(badCost(actual))return fail('actual','Enter what you spent, or 0 if it was free');
+    if(!end.value||end.value<t.created||end.value>today())return fail('end','Choose a date from '+date(t.created)+' to today');
+    const fresh=items.filter(m=>m.file&&!m.queued);
+    if(fresh.length&&noRoom(fresh))return say('There is not enough Google storage for these files. Remove some, or get more storage.');
+    try{const C=window.AudioContext||window.webkitAudioContext;if(C){sound=sound||new C();sound.resume();}}catch(x){}
+    sent=true;
+    try{await auth();}catch(x){sent=false;say(x.message);return;}
+    const removed=before.filter(m=>!items.includes(m));removed.forEach(m=>{if(m.file)m.gone=true;});
+    const v={note:note.value.trim(),actual:+actual.value,end:end.value},kept=items.filter(m=>!fresh.includes(m));
+    addJob({
+      fn:d=>{const y=d.tasks.find(z=>z.id===t.id);if(y)Object.assign(y,v,{media:kept.map(refOf).filter(r=>r.id)});},
+      after:()=>bin(removed.map(refOf).filter(r=>r.id))
+    });
+    fresh.forEach(m=>{
+      m.queued=true;
+      addJob({
+        prep:()=>sendMemory(m),
+        fn:d=>{
+          const y=d.tasks.find(z=>z.id===t.id),r=refOf(m);if(!y||m.gone)return;
+          if(!(y.media||[]).some(x=>x===r||(r.id&&x.id===r.id)))y.media=[...(y.media||[]),r];
+        },
+        after:()=>{if(m.gone&&m.ref)bin([m.ref]);}
+      });
+    });
+    show({s:'done'},true,was?'Memory updated.':'You did it! "'+t.name+'" is complete.');if(!was)party();
+  };
+  body.append(f);
+}
+</script>
 </body>
 </html>
