@@ -5,15 +5,20 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-title" content="My Bucket List">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="description" content="Dream it, do it, remember it. Your bucket list, saved in your own Google Drive.">
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <title>My Bucket List</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500&family=Philosopher:wght@700&display=swap">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
+<link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500&family=Philosopher:wght@700&display=swap">
+<link rel="stylesheet" crossorigin="anonymous" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:#fff;color:#000;font:16px/1.5 Jost,sans-serif;color-scheme:light}
-main{max-width:480px;margin:auto;padding:20px 16px 130px;overflow-wrap:anywhere}
+main{max-width:480px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) 16px 130px;overflow-wrap:anywhere}
 button,.btn{font:700 18px Philosopher,Jost,sans-serif;min-height:46px;color:#000;background:#fff;border:1px solid #111;border-radius:22px;padding:8px 14px;cursor:pointer}
 .btn{display:block;text-align:center;text-decoration:none}
 .go{background:#F5E3BF}.mint{background:#CDEBDF}.rose{background:#F9DDE7}.sky{background:#D9E8F8}
@@ -96,6 +101,7 @@ const urls=new Map();
 /* Google sign-in */
 function ask(prompt){
   return new Promise((ok,no)=>{
+    if(!navigator.onLine)return no(Error('You are offline. Connect to the internet to open your list.'));
     if(!window.google||!google.accounts||!google.accounts.oauth2)return no(Error('Google sign-in is still loading. Try again in a moment.'));
     const o={client_id:CLIENT_ID,scope:SCOPE,
       callback:r=>{
@@ -874,6 +880,56 @@ profileScreen=function(body){
     btn('Log out','logout',()=>{forget();show({s:'login'},true,'You are logged out.');},'rose wide'));
 };
 if(me)render();
+})();
+</script>
+<!-- Download as an app -->
+<script>
+(()=>{
+let offer=null,installed=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();offer=e;});
+addEventListener('appinstalled',()=>{
+  installed=true;offer=null;document.querySelectorAll('.getapp').forEach(x=>x.remove());
+  say('App downloaded. Open My Bucket List from your home screen or apps.');
+});
+
+/* Browsers without an install button need these steps instead */
+function steps(){
+  const ua=navigator.userAgent,touch=navigator.maxTouchPoints>1;
+  if(/iPhone|iPad/.test(ua)||(navigator.platform==='MacIntel'&&touch))
+    return['Tap the Share button in your browser. If you do not see it, tap the ••• menu first.','Choose "Add to Home Screen".','Tap "Add".'];
+  if(/Android/.test(ua))
+    return['Open your browser menu.','Choose "Install app" or "Add to Home screen".','If you do not see it, open this page in Chrome.'];
+  if(/Macintosh/.test(ua)&&/Safari/.test(ua)&&!/Chrome|Chromium|Edg/.test(ua))
+    return['Open the File menu.','Choose "Add to Dock".','Click "Add".'];
+  return['Open this page in Chrome or Edge.','Click the install icon in the address bar, or open the browser menu.','Choose "Install My Bucket List".'];
+}
+function getApp(){
+  const w=el('div','getapp'),info=el('div');info.setAttribute('aria-live','polite');
+  w.append(btn('Download app','download',async()=>{
+    if(offer){
+      const o=offer;offer=null;
+      try{await o.prompt();return;}catch(e){}
+    }
+    const c=el('div','card box'),l=el('ol','sub');c.style.background='#EFF5FC';l.style.cssText='margin:8px 0;padding-left:20px';
+    steps().forEach(t=>l.append(el('li','',t)));
+    c.append(el('div','name','Add it to your device'),l,el('div','sub','Already downloaded? Open it from your home screen or apps.'));
+    info.replaceChildren(c);c.scrollIntoView({block:'nearest'});
+  },'sky wide'),info);
+  return w;
+}
+const before=render;
+render=function(note){
+  before(note);
+  if(!installed&&['login','menu','profile'].includes(state.s))$('body').append(getApp());
+};
+render();
+
+/* Google sign-in cannot load while offline, so fetch it again once connected */
+addEventListener('online',()=>{
+  if(window.google&&google.accounts)return;
+  const s=el('script');s.src='https://accounts.google.com/gsi/client';s.async=true;document.head.append(s);
+});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 })();
 </script>
 </body>
